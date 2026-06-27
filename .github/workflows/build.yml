@@ -1,0 +1,28 @@
+name: Build KSO Exe
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install Dependencies
+      run: |
+        pip install PyQt6 PyQt6-WebEngine yt-dlp pyinstaller
+
+    - name: Build EXE using PyInstaller
+      run: |
+        pyinstaller --onefile --noconsole --name="KSO" kso.py
+
+    - name: Upload KSO Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: KSO-Windows-App
+        path: dist/KSO.exe
