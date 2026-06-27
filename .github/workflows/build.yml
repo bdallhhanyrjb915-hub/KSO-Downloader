@@ -17,6 +17,117 @@ jobs:
       run: |
         pip install PyQt6 PyQt6-WebEngine yt-dlp pyinstaller
 
+    - name: Create kso.py Script Automatically
+      run: |
+        cat << 'EOF' > kso.py
+        import sys
+        import os
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtWidgets import QApplication, QMainWindow, QVBoxLayout, QHBoxLayout, QWidget, QPushButton, QLineEdit, QFileDialog, QLabel, QComboBox
+        from PyQt6.QtWebEngineWidgets import QWebEngineView
+        import yt_dlp
+
+        class KSO_Downloader(QMainWindow):
+            def __init__(self):
+                super().__init__()
+                self.setWindowTitle("KSO - Ultimate Video Downloader")
+                self.setGeometry(100, 100, 1240, 850)
+                self.download_path = os.path.expanduser("~/Downloads")
+                
+                self.setStyleSheet("""
+                    QMainWindow { background-color: #121212; }
+                    QLabel { color: #FFFFFF; font-size: 13px; font-family: 'Segoe UI', Arial; }
+                    QLineEdit { background-color: #1E1E1E; color: #FFFFFF; border: 1px solid #FFCC00; border-radius: 5px; padding: 6px; font-size: 14px; }
+                    QPushButton { background-color: #FFCC00; color: #000000; border-radius: 5px; padding: 6px 12px; font-weight: bold; font-size: 13px; font-family: 'Segoe UI', Arial; }
+                    QPushButton:hover { background-color: #E6B800; }
+                    QComboBox { background-color: #1E1E1E; color: #FFFFFF; border: 1px solid #FFCC00; border-radius: 5px; padding: 4px; }
+                """)
+
+                main_widget = QWidget()
+                self.setCentralWidget(main_widget)
+                layout = QVBoxLayout(main_widget)
+                
+                top_bar = QHBoxLayout()
+                self.address_bar = QLineEdit("https://youtube.com")
+                self.address_bar.returnPressed.connect(self.navigate_to_url)
+                
+                self.btn_path = QPushButton("تغيير مسار الحفظ")
+                self.btn_path.clicked.connect(self.choose_path)
+                self.lbl_path = QLabel(f"📁 مكان الحفظ الحالي: {self.download_path}")
+                
+                top_bar.addWidget(self.address_bar)
+                top_bar.addWidget(self.btn_path)
+                top_bar.addWidget(self.lbl_path)
+                layout.addLayout(top_bar)
+                
+                download_bar = QHBoxLayout()
+                self.quality_combo = QComboBox()
+                self.quality_combo.addItems(["أعلى جودة متاحة (Best)", "1080p", "720p", "480p", "صوت فقط MP3"])
+                
+                self.btn_download = QPushButton("⬇️ تحميل الفيديو أو القائمة كاملة بواسطة KSO")
+                self.btn_download.setStyleSheet("QPushButton { background-color: #FF3333; color: white; font-size: 15px; padding: 10px; } QPushButton:hover { background-color: #CC0000; }")
+                self.btn_download.clicked.connect(self.start_download)
+                
+                download_bar.addWidget(QLabel("اختر الجودة المرغوبة:"))
+                download_bar.addWidget(self.quality_combo)
+                download_bar.addWidget(self.btn_download)
+                layout.addLayout(download_bar)
+                
+                self.browser = QWebEngineView()
+                self.browser.setUrl(QUrl("https://youtube.com"))
+                self.browser.urlChanged.connect(self.update_address_bar)
+                layout.addWidget(self.browser)
+
+            def navigate_to_url(self):
+                url = self.address_bar.text()
+                if not url.startswith("http"):
+                    url = "https://" + url
+                self.browser.setUrl(QUrl(url))
+
+            def update_address_bar(self, qurl):
+                self.address_bar.setText(qurl.toString())
+
+            def choose_path(self):
+                path = QFileDialog.getExistingDirectory(self, "اختر مجلد الحفظ على الهارد ديسك")
+                if path:
+                    self.download_path = path
+                    self.lbl_path.setText(f"📁 مكان الحفظ الحالي: {path}")
+
+            def start_download(self):
+                current_url = self.browser.url().toString()
+                selected_quality = self.quality_combo.currentText()
+                ydl_opts = {
+                    'outtmpl': os.path.join(self.download_path, '%(playlist_title)s/%(title)s.%(ext)s' if 'list=' in current_url else '%(title)s.%(ext)s'),
+                    'noplaylist': False, 
+                }
+                if selected_quality == "1080p":
+                    ydl_opts['format'] = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]'
+                elif selected_quality == "720p":
+                    ydl_opts['format'] = 'bestvideo[height<=720]+bestaudio/best[height<=720]'
+                elif selected_quality == "480p":
+                    ydl_opts['format'] = 'bestvideo[height<=480]+bestaudio/best[height<=480]'
+                elif selected_quality == "صوت فقط MP3":
+                    ydl_opts['format'] = 'bestaudio/best'
+                    ydl_opts['postprocessors'] = [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'}]
+                else:
+                    ydl_opts['format'] = 'bestvideo+bestaudio/best'
+
+                print(f"[KSO] بدء سحب الرابط: {current_url}")
+                try:
+                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                        ydl.download([current_url])
+                    print("[KSO] تم التحميل بنجاح وأمان!")
+                except Exception as e:
+                    print(f"[KSO] عذراً حدث خطأ: {e}")
+
+        if __name__ == "__main__":
+            app = QApplication(sys.argv)
+            window = KSO_Downloader()
+            window.show()
+            sys.exit(app.exec())
+        EOF
+      shell: bash
+
     - name: Build EXE using PyInstaller
       run: |
         pyinstaller --onefile --noconsole --name="KSO" kso.py
@@ -26,3 +137,4 @@ jobs:
       with:
         name: KSO-Windows-App
         path: dist/KSO.exe
+
